@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2088  # "~/..." in messages is meant to be shown literally
 set -euo pipefail
 
 # =============================================================================
