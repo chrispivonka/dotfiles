@@ -1,11 +1,148 @@
 # dotfiles
 
-Modern developer environment configuration for macOS and Ubuntu/Debian.
+[![Pipeline](https://github.com/chrispivonka/dotfiles/actions/workflows/pipeline.yml/badge.svg?branch=main)](https://github.com/chrispivonka/dotfiles/actions/workflows/pipeline.yml)
+[![Release](https://img.shields.io/github/v/release/chrispivonka/dotfiles?sort=semver)](https://github.com/chrispivonka/dotfiles/releases/latest)
+[![Website](https://img.shields.io/website?url=https%3A%2F%2Fchrispivonka.github.io%2Fdotfiles%2F&label=docs)](https://chrispivonka.github.io/dotfiles/)
+[![Last commit](https://img.shields.io/github/last-commit/chrispivonka/dotfiles/main)](https://github.com/chrispivonka/dotfiles/commits/main)
+[![Open PRs](https://img.shields.io/github/issues-pr/chrispivonka/dotfiles)](https://github.com/chrispivonka/dotfiles/pulls)
 
-## Install
+[![zsh](https://img.shields.io/badge/shell-zsh-f15a24?logo=zsh&logoColor=white)](zsh/)
+[![Neovim](https://img.shields.io/badge/editor-Neovim-57a143?logo=neovim&logoColor=white)](nvim/)
+[![tmux](https://img.shields.io/badge/terminal-tmux-1bb91f?logo=tmux&logoColor=white)](tmux/)
+[![mise](https://img.shields.io/badge/runtimes-mise-1f2937?logo=gnubash&logoColor=white)](mise/)
+[![Jekyll](https://img.shields.io/badge/docs-Jekyll%20%2B%20Just%20the%20Docs-cc0000?logo=jekyll)](_config.yml)
+[![GitHub Pages](https://img.shields.io/badge/hosted%20on-GitHub%20Pages-222222?logo=githubpages)](https://chrispivonka.github.io/dotfiles/)
+[![Dependabot](https://img.shields.io/badge/dependabot-enabled-025e8c?logo=dependabot)](.github/dependabot.yml)
+[![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-fe5196?logo=conventionalcommits&logoColor=white)](https://www.conventionalcommits.org)
+
+Modern developer environment configuration for macOS and Ubuntu/Debian: zsh, Neovim, tmux, git with
+safety hooks, modern CLI replacements, and runtime versions through mise. One script installs and
+links everything, and it's safe to run again.
+
+| Site | What it is | Access |
+| --- | --- | --- |
+| [chrispivonka.github.io/dotfiles](https://chrispivonka.github.io/dotfiles/) | This README and the [CLI guide](GUIDE.md) as a searchable docs site | Everyone |
+
+## Contents
+
+- [Architecture](#architecture)
+- [Repository layout](#repository-layout)
+- [Getting started](#getting-started)
+- [What's included](#whats-included)
+- [Tools installed](#tools-installed)
+- [Cheatsheets](#cheatsheets)
+- [CI/CD and releases](#cicd-and-releases)
+- [Contributing](#contributing)
+
+## Architecture
+
+```mermaid
+flowchart LR
+  install[[install.sh]] --> os{macOS or<br/>Ubuntu/Debian}
+  os --> pkgs[Homebrew or apt<br/>tools + Nerd Fonts]
+  install --> backup[(~/.dotfiles_backup)]
+  install --> links[Symlinks from ~<br/>to this repository]
+  install --> plugins[zinit, TPM, lazy.nvim]
+  links --> local[~/.*.local files<br/>personal, gitignored]
+```
+
+- **Symlinks, not copies:** the config files in `~` point into this repository, so a `git pull` is
+  the update.
+- **Personal settings stay out of the repository** in `.local` files (see
+  [Local overrides](#local-overrides)).
+- **Docs:** Jekyll with the Just the Docs theme builds this README and `GUIDE.md` into the GitHub
+  Pages site.
+
+## Repository layout
+
+```
+dotfiles/
+├── install.sh              # Bootstrap + install script (macOS & Linux)
+├── bin/
+│   ├── tmux-sessionizer    # -> ~/.local/bin/tmux-sessionizer
+│   ├── op-ssh-sign         # -> ~/.local/bin/op-ssh-sign (portable 1Password signing shim)
+│   ├── render-aws-config   # -> ~/.local/bin/render-aws-config (renders aws/config.tpl via `op inject`)
+│   └── setup-terminal-theme # Installs terminal/GitHub Dark.terminal into Terminal.app (macOS)
+├── terminal/
+│   └── GitHub Dark.terminal # Terminal.app profile: palette, MesloLGS Nerd Font Mono, bar cursor
+├── zsh/
+│   ├── .zshrc              # -> ~/.zshrc
+│   └── aliases.zsh         # Sourced from .zshrc
+├── git/
+│   ├── .gitconfig          # -> ~/.gitconfig
+│   ├── .gitignore_global   # -> ~/.gitignore_global
+│   └── hooks/              # -> ~/.githooks (core.hooksPath, applies to every repo)
+│       ├── pre-commit      # gitleaks, large-file guard, secret-filename guard,
+│       │                   # conflict-marker guard, whitespace check
+│       ├── commit-msg      # blocks obvious secrets/tokens pasted into the message
+│       ├── pre-push        # blocks force-push to main/master, gitleaks scan
+│       └── post-merge      # reminds you to reinstall deps after a manifest changes
+├── starship/
+│   └── starship.toml       # -> ~/.config/starship.toml
+├── tmux/
+│   └── .tmux.conf          # -> ~/.tmux.conf
+├── nvim/                   # -> ~/.config/nvim (directory symlink)
+│   ├── init.lua
+│   ├── lazy-lock.json      # Plugin version pins
+│   └── lua/
+│       ├── options.lua
+│       ├── keymaps.lua
+│       ├── lazy-bootstrap.lua
+│       └── plugins/
+│           ├── snacks.lua      # snacks.nvim (picker + explorer + indent + lazygit + terminal + more)
+│           ├── treesitter.lua
+│           ├── lsp.lua         # mason, blink.cmp, conform.nvim
+│           ├── ui.lua          # github-nvim-theme, lualine, gitsigns, mini.icons
+│           └── editor.lua      # autopairs, which-key, flash, lazydev, todo-comments
+├── mise/
+│   └── config.toml         # -> ~/.config/mise/config.toml
+├── claude/                 # Only the portable, non-sensitive Claude Code
+│   │                       # config — conversation history, sessions, and
+│   │                       # shell snapshots under ~/.claude stay local
+│   ├── settings.json       # -> ~/.claude/settings.json
+│   └── agents/             # -> ~/.claude/agents (directory symlink)
+│       ├── language-specialists/    # golang-pro, rust-engineer, python-pro,
+│       │                            # typescript-pro, nextjs-developer, react-specialist
+│       ├── infrastructure/          # docker-expert, terraform-engineer, cloud-architect
+│       ├── data-ai/                 # postgres-pro
+│       ├── developer-experience/    # git-workflow-manager, cli-developer, dependency-manager
+│       └── quality-security/        # debugger, test-automator
+├── gemini/
+│   └── settings.json       # -> ~/.gemini/settings.json
+├── ssh/
+│   └── config              # -> ~/.ssh/config (shared config + 1Password agent;
+│                           #    includes ~/.ssh/config.local for machine-specific
+│                           #    host aliases — never keys)
+├── aws/
+│   └── config.tpl          # -> rendered to ~/.aws/config via bin/render-aws-config
+│                           #    (account ID lives in 1Password, not here)
+├── bat/
+│   ├── config              # -> ~/.config/bat/config
+│   └── themes/             # -> ~/.config/bat/themes (custom GitHub Dark syntax theme)
+├── lazygit/
+│   └── config.yml          # -> ~/Library/Application Support/lazygit/config.yml (macOS)
+│                           #    or ~/.config/lazygit/config.yml (Linux)
+├── editorconfig/
+│   └── .editorconfig       # -> ~/.editorconfig
+└── ripgrep/
+    └── .ripgreprc           # -> ~/.ripgreprc
+```
+
+
+## Getting started
+
+### Prerequisites
+
+| Tool | Version | Pinned in |
+| --- | --- | --- |
+| macOS or Ubuntu/Debian | | `install.sh` detects which |
+| git and curl | any | needed to clone and bootstrap |
+| [Ruby](https://www.ruby-lang.org) | 3.3 | `.ruby-version` (only to build the docs site locally) |
+
+### Install
 
 ```bash
-git clone https://github.com/YOUR_USER/dotfiles.git ~/dotfiles
+git clone https://github.com/chrispivonka/dotfiles.git ~/dotfiles
 cd ~/dotfiles
 ./install.sh
 exec zsh
@@ -13,7 +150,8 @@ exec zsh
 
 **New to these tools?** Check out the [Modern CLI Mastery Guide](GUIDE.md) for tips and shortcuts!
 
-## The install script:
+### What `install.sh` does
+
 1. Detects your OS (macOS or Ubuntu/Debian)
 2. Installs all tools via Homebrew or apt
 3. Installs Nerd Fonts (MesloLGS, JetBrains Mono, Fira Code)
@@ -29,6 +167,26 @@ Safe to run multiple times (idempotent).
 > **Warp:** not automated yet — pick a Nerd Font (MesloLGS, JetBrains Mono, or Fira Code — all installed by `install.sh`) and a dark theme manually in Warp's settings.
 
 ---
+
+### Local overrides
+
+Personal and machine-specific settings are kept in `.local` files (gitignored):
+
+| File | Purpose |
+|------|---------|
+| `~/.gitconfig.local` | Git identity (name, email, signing key, credential helper) |
+| `~/.zshrc.local` | Private exports, API keys, custom PATH |
+| `~/.tmux.local.conf` | Machine-specific tmux settings |
+| `~/.ssh/config.local` | Machine-specific SSH host aliases (LAN IPs, personal hosts) |
+
+Created automatically by `install.sh` on first run.
+
+### Build the docs site locally
+
+```sh
+bundle install
+bundle exec jekyll serve
+```
 
 ## What's Included
 
@@ -537,91 +695,26 @@ tldr --update                         # Update local cache
 
 ---
 
-## Repo Structure
+## CI/CD and releases
 
-```
-dotfiles/
-├── install.sh              # Bootstrap + install script (macOS & Linux)
-├── bin/
-│   ├── tmux-sessionizer    # -> ~/.local/bin/tmux-sessionizer
-│   ├── op-ssh-sign         # -> ~/.local/bin/op-ssh-sign (portable 1Password signing shim)
-│   ├── render-aws-config   # -> ~/.local/bin/render-aws-config (renders aws/config.tpl via `op inject`)
-│   └── setup-terminal-theme # Installs terminal/GitHub Dark.terminal into Terminal.app (macOS)
-├── terminal/
-│   └── GitHub Dark.terminal # Terminal.app profile: palette, MesloLGS Nerd Font Mono, bar cursor
-├── zsh/
-│   ├── .zshrc              # -> ~/.zshrc
-│   └── aliases.zsh         # Sourced from .zshrc
-├── git/
-│   ├── .gitconfig          # -> ~/.gitconfig
-│   ├── .gitignore_global   # -> ~/.gitignore_global
-│   └── hooks/              # -> ~/.githooks (core.hooksPath, applies to every repo)
-│       ├── pre-commit      # gitleaks, large-file guard, secret-filename guard,
-│       │                   # conflict-marker guard, whitespace check
-│       ├── commit-msg      # blocks obvious secrets/tokens pasted into the message
-│       ├── pre-push        # blocks force-push to main/master, gitleaks scan
-│       └── post-merge      # reminds you to reinstall deps after a manifest changes
-├── starship/
-│   └── starship.toml       # -> ~/.config/starship.toml
-├── tmux/
-│   └── .tmux.conf          # -> ~/.tmux.conf
-├── nvim/                   # -> ~/.config/nvim (directory symlink)
-│   ├── init.lua
-│   ├── lazy-lock.json      # Plugin version pins
-│   └── lua/
-│       ├── options.lua
-│       ├── keymaps.lua
-│       ├── lazy-bootstrap.lua
-│       └── plugins/
-│           ├── snacks.lua      # snacks.nvim (picker + explorer + indent + lazygit + terminal + more)
-│           ├── treesitter.lua
-│           ├── lsp.lua         # mason, blink.cmp, conform.nvim
-│           ├── ui.lua          # github-nvim-theme, lualine, gitsigns, mini.icons
-│           └── editor.lua      # autopairs, which-key, flash, lazydev, todo-comments
-├── mise/
-│   └── config.toml         # -> ~/.config/mise/config.toml
-├── claude/                 # Only the portable, non-sensitive Claude Code
-│   │                       # config — conversation history, sessions, and
-│   │                       # shell snapshots under ~/.claude stay local
-│   ├── settings.json       # -> ~/.claude/settings.json
-│   └── agents/             # -> ~/.claude/agents (directory symlink)
-│       ├── language-specialists/    # golang-pro, rust-engineer, python-pro,
-│       │                            # typescript-pro, nextjs-developer, react-specialist
-│       ├── infrastructure/          # docker-expert, terraform-engineer, cloud-architect
-│       ├── data-ai/                 # postgres-pro
-│       ├── developer-experience/    # git-workflow-manager, cli-developer, dependency-manager
-│       └── quality-security/        # debugger, test-automator
-├── gemini/
-│   └── settings.json       # -> ~/.gemini/settings.json
-├── ssh/
-│   └── config              # -> ~/.ssh/config (shared config + 1Password agent;
-│                           #    includes ~/.ssh/config.local for machine-specific
-│                           #    host aliases — never keys)
-├── aws/
-│   └── config.tpl          # -> rendered to ~/.aws/config via bin/render-aws-config
-│                           #    (account ID lives in 1Password, not here)
-├── bat/
-│   ├── config              # -> ~/.config/bat/config
-│   └── themes/             # -> ~/.config/bat/themes (custom GitHub Dark syntax theme)
-├── lazygit/
-│   └── config.yml          # -> ~/Library/Application Support/lazygit/config.yml (macOS)
-│                           #    or ~/.config/lazygit/config.yml (Linux)
-├── editorconfig/
-│   └── .editorconfig       # -> ~/.editorconfig
-└── ripgrep/
-    └── .ripgreprc           # -> ~/.ripgreprc
-```
+CI and the docs site come from the shared
+[`chrispivonka/github-actions`](https://github.com/chrispivonka/github-actions) pipeline
+(`.github/workflows/pipeline.yml`), which detects the languages in the repo and runs the matching
+checks.
 
+| Event | What happens |
+| --- | --- |
+| Pull request | PR title check, secret and vulnerability scans, workflow lint, shell checks on `install.sh` and `bin/` |
+| Merge to `main` | CI, then a release; `feat`, `fix`, `perf`, `refactor`, `revert` or breaking changes also rebuild the Jekyll site and publish it to GitHub Pages |
+| Manual run | Republish a release tag (rollback) |
 
-## Local Overrides
+- PR titles must follow [Conventional Commits](https://www.conventionalcommits.org); the title
+  decides whether a merge publishes the site.
+- Dependabot opens weekly updates for the Jekyll gems (bundler) and GitHub Actions. Updates, majors
+  included, merge themselves once the pipeline passes (`merge-when-green.yml`).
 
-Personal and machine-specific settings are kept in `.local` files (gitignored):
+## Contributing
 
-| File | Purpose |
-|------|---------|
-| `~/.gitconfig.local` | Git identity (name, email, signing key, credential helper) |
-| `~/.zshrc.local` | Private exports, API keys, custom PATH |
-| `~/.tmux.local.conf` | Machine-specific tmux settings |
-| `~/.ssh/config.local` | Machine-specific SSH host aliases (LAN IPs, personal hosts) |
-
-Created automatically by `install.sh` on first run.
+These are personal dotfiles, but suggestions are welcome. Branch from `main`, keep pull request
+titles in Conventional Commit form, and run `./install.sh` on a clean machine or container to check
+a change.
